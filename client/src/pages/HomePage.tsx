@@ -17,6 +17,8 @@ import {
 import roomIdGenerate from '../utils/roomcreation.ts';
 import socket from '../utils/socket.ts';
 import { ROOM_EVENTS } from '../constent/socketEvent.ts';
+import type { RoomInfoData, socketData } from '../types.ts';
+
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -27,9 +29,11 @@ export const HomePage: React.FC = () => {
         alert("Room ID and username are required");
         return;
     }
+    const creatorId = crypto.randomUUID();
 
-    sessionStorage.setItem('devmeet_username', name);
+    sessionStorage.setItem('devmeet_creatorId', creatorId);
     sessionStorage.setItem('devmeet_role', 'host');
+    sessionStorage.setItem('devmeet_name', name);
 
     socket.connect();
     socket.emit(ROOM_EVENTS.CREATE_ROOM,{
@@ -38,22 +42,50 @@ export const HomePage: React.FC = () => {
     })
 
 
-
+    console.log("room was creeare")
 
     navigate(`/room/${roomId}`, { state: { name, isHost: true } });
   };
 
-const handleJoinRoom = (name: string,roomId:string) => {
+const handleJoinRoom = (name: string, roomId: string) => {
 
     if (!roomId.trim() || !name.trim()) {
         alert("Room ID and username are required");
         return;
     }
 
-    socket.emit(ROOM_EVENTS.JOIN_ROOM,{
-      name,
-      roomId
-    })
+    const participantId = crypto.randomUUID();
+
+    const join = () => {
+        socket.once(ROOM_EVENTS.ROOM_EXIST, (data: boolean) => {
+
+            if (!data) {
+                alert("Room does not exist!");
+                return;
+            }
+
+            sessionStorage.setItem("devmeet_participant", participantId);
+            sessionStorage.setItem("devmeet_role", "Participant");
+            sessionStorage.setItem("devmeet_name", name);
+
+            navigate(`/room/${roomId}`, {
+                state: { name, isHost: false }
+            });
+        });
+
+        socket.emit(ROOM_EVENTS.JOIN_ROOM, {
+            name,
+            roomId,
+            participantId
+        });
+    };
+
+    if (socket.connected) {
+        join();
+    } else {
+        socket.once("connect", join);
+        socket.connect();
+    }
 };
 
   const handleQuickDemo = () => {

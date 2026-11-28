@@ -41,15 +41,31 @@ app.get('/user', (req: Request, res: Response) => {
     )
 })
 
+let userMap= new Map()
 
 io.on("connection", (socket) => {
 
     console.log("User Connected to teh site ", socket.id)
 
-    socket.on(ROOM_EVENTS.CREATE_ROOM, ({ name, roomId }) => {
+    socket.on(ROOM_EVENTS.CREATE_ROOM, ({ name, roomId,creatorId}) => {
+         let room={
+            roomId,
+            creatorId,
+            participant:new Map([
+                [creatorId,{
+                    participantId:creatorId,
+                    socketId:socket.id,
+                    online:true
+                }]
+            ])
+         }
+
+         userMap.set(roomId,room)
         socket.join(roomId);
 
         console.log(`${name} created room: ${roomId}`);
+            socket.data.roomId = roomId;
+            socket.data.participantId = creatorId;
 
         io.to(roomId).emit("room-info", {
             roomId,
@@ -57,22 +73,44 @@ io.on("connection", (socket) => {
             message: `${name} created the room`,
         });
     });
+socket.on(ROOM_EVENTS.JOIN_ROOM, ({ name, roomId, participantId }) => {
+    const room = userMap.get(roomId);
 
-    socket.on(ROOM_EVENTS.JOIN_ROOM, ({ name, roomId }) => {
-        socket.join(roomId);
+    if (room === undefined) {
+        return socket.emit(ROOM_EVENTS.ROOM_EXIST, false);
+    }
 
-        console.log(`${name} joined room: ${roomId}`);
-
-        io.to(roomId).emit("room-info", {
-            roomId,
-            name,
-            message: `${name} joined the room`,
-        });
+    room.participant.set(participantId, {
+        participantId,
+        socketId: socket.id,
+        online: true
     });
 
+    socket.join(roomId);
+
+    socket.data.roomId = roomId;
+    socket.data.participantId = participantId;
+
+    socket.emit(ROOM_EVENTS.ROOM_EXIST, true);
+
+    io.to(roomId).emit("room-info", {
+        roomId,
+        name,
+        message: `${name} joined the room`,
+    });
+});
     socket.on("msg",({message,roomId})=>{
         io.to(roomId).emit("msg-received",{
             message
+        })
+    })
+
+    socket.on(ROOM_EVENTS.ROOM_EXIST,({roomId})=>{
+        let roomExits=io.sockets.adapter.rooms.has(roomId)
+        console.log(roomExits,roomId)
+        socket.emit(ROOM_EVENTS.ROOM_STATUS,{
+            roomId,
+            exist:roomExits
         })
     })
 

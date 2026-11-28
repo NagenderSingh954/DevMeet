@@ -3,11 +3,12 @@ export enum ROOM_EVENTS {
     CREATE_ROOM = "create-room",
     JOIN_ROOM = "join-room",
     LEAVE_ROOM = "leave-room",
-
+    ROOM_STATUS="room-status",
     ROOM_CREATED = "room-created",
     ROOM_JOINED = "room-joined",
     ROOM_LEFT = "room-left",
     ROOM_ERROR = "room-error",
+    ROOM_EXIST="room-exist"
 }
 
 

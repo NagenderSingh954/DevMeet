@@ -21,3 +21,8 @@ export interface RoomParticipant {
   isVideoOff: boolean;
   avatarColor: string;
 }
+
+export interface socketData{
+  rooomId:string
+  exist:boolean
+}

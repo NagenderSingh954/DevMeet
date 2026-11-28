@@ -1,5 +1,5 @@
 "use client"
-import React from 'react'
+import React, { useEffect } from 'react'
 
 
 import {
@@ -13,8 +13,22 @@ import MonacoEditor from '../components/editor';
 import Preview from '../components/preview/index.tsx';
 import HtmlProvider from '../context/Providet.tsx';
 import Terminal from '../components/Terminal.tsx';
+import { useParams } from 'react-router-dom';
+import socket from '../utils/socket.ts';
+import { ROOM_EVENTS } from '../constent/socketEvent.ts';
+
+
 
 function RoomPage() {
+  const {roomId}=useParams()
+
+ useEffect(() => {
+    
+    
+}, [roomId]);
+
+
+
   return (
     <>
       <Navbar></Navbar>
