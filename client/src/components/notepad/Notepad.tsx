@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 
 
 import {
@@ -36,7 +36,8 @@ import {
   tablePlugin,
   diffSourcePlugin,
   ButtonWithTooltip,
-  Button
+  Button,
+  markdown$
 
 } from "@mdxeditor/editor";
 
@@ -45,15 +46,45 @@ import {
 import '@mdxeditor/editor/style.css'
 import EtitorWrapper from './EtitorWrapper';
 import DownloadLogo, { EditorLogo } from './component/logos';
+import socket from '../../utils/socket';
 
 function NotePad() {
+  const [spell,setSpell]=useState('');
+  const [text,setText]=useState('')
+  useEffect(() => {
+      socket.emit("typing",{spell})
+  
+   
+  }, [spell])
+
+
+  useEffect(()=>{
+    const handleTest=(data)=>{
+      console.log(data.spell)
+      setText(data.spell)
+    }
+    socket.on("aaya",handleTest)
+    return ()=>{
+      socket.off("aaya",handleTest)
+    }
+  },[])
+  
   return (
     <div>
+      <h1>{text}</h1>
       <EtitorWrapper>
+        
         <MDXEditor
           className='dark-theme flex-1  bg-[#252526] '
-          markdown=""
+          markdown={spell}
+          onChange={(markdown)=>{
+            setTimeout(() => {
+              setSpell(markdown)
+            }, 1000);
+      
+          }}
           placeholder="All the Perticipant can write Here "
+          
           plugins={[
             // Basic formatting
             headingsPlugin(),
@@ -61,6 +92,8 @@ function NotePad() {
             quotePlugin(),
             thematicBreakPlugin(),
             markdownShortcutPlugin(),
+           
+
 
             // Code editor
             codeBlockPlugin(),

@@ -30,15 +30,20 @@ export const HomePage: React.FC = () => {
         return;
     }
     const creatorId = crypto.randomUUID();
+    console.log("creatorId:", creatorId)
 
     sessionStorage.setItem('devmeet_creatorId', creatorId);
+    sessionStorage.setItem("devmeet_participant", creatorId);
     sessionStorage.setItem('devmeet_role', 'host');
     sessionStorage.setItem('devmeet_name', name);
+    sessionStorage.setItem('roomId', roomId);
+
 
     socket.connect();
     socket.emit(ROOM_EVENTS.CREATE_ROOM,{
      name,
-     roomId
+     roomId,
+     creatorId
     })
 
 
@@ -67,6 +72,7 @@ const handleJoinRoom = (name: string, roomId: string) => {
             sessionStorage.setItem("devmeet_participant", participantId);
             sessionStorage.setItem("devmeet_role", "Participant");
             sessionStorage.setItem("devmeet_name", name);
+            sessionStorage.setItem('roomId', roomId);
 
             navigate(`/room/${roomId}`, {
                 state: { name, isHost: false }

@@ -11,7 +11,6 @@ export enum ROOM_EVENTS {
     ROOM_EXIST="room-exist"
 }
 
-
 export enum USER_EVENTS {
     USER_JOINED = "user-joined",
     USER_LEFT = "user-left",

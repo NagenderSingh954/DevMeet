@@ -27,6 +27,34 @@ function RoomPage() {
     
 }, [roomId]);
 
+useEffect(() => {
+    const roomId = sessionStorage.getItem("roomId");
+    const participantId = sessionStorage.getItem("devmeet_participant");
+    const name = sessionStorage.getItem("devmeet_name");
+
+    if (!roomId || !participantId || !name) return;
+
+    // Don't reconnect if already connected and joined
+    const handleConnect = () => {
+        socket.emit(ROOM_EVENTS.JOIN_ROOM, {
+            roomId,
+            participantId,
+            name
+        });
+    };
+
+    if (socket.connected) {
+        handleConnect();
+    } else {
+        socket.once("connect", handleConnect);
+        socket.connect();
+    }
+
+    return () => {
+        socket.off("connect", handleConnect);
+    };
+}, []);
+
 
 
   return (
