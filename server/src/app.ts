@@ -123,7 +123,7 @@ io.on("connection", (socket) => {
     })
     socket.on("typing", ({ spell }) => {
         let roomId = socket.data.roomId;
-        console.log(spell)
+      
 
         if (!roomId) return
         socket.to(roomId).emit("aaya", { spell });

@@ -16,6 +16,7 @@ import Terminal from '../components/Terminal.tsx';
 import { useParams } from 'react-router-dom';
 import socket from '../utils/socket.ts';
 import { ROOM_EVENTS } from '../constent/socketEvent.ts';
+import ParticipantLog from '../components/Communication/index.tsx';
 
 
 
@@ -54,6 +55,7 @@ useEffect(() => {
         socket.off("connect", handleConnect);
     };
 }, []);
+
 
 
 
@@ -108,7 +110,7 @@ useEffect(() => {
           <Separator className="w-0.5 cursor-col-resize hover:bg-blue-500" />
           <Panel defaultSize="20%" minSize="12%">
             <div className="h-full rounded-lg bg-gray-900 p-4">
-              Participants
+              <ParticipantLog/>
             </div>
           </Panel>
 

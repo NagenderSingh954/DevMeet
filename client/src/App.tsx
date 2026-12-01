@@ -1,10 +1,12 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { HomePage } from './pages/HomePage.tsx';
 import { RoomPage } from './pages/RoomPage.tsx';
+import PeerProvider from './context/PeerProvider.tsx';
 
 function App() {
   return (
     <BrowserRouter>
+    <PeerProvider >
       <Routes>
        
         <Route path="/" element={<HomePage />} />
@@ -17,6 +19,7 @@ function App() {
     
        <Route path="*" element={<Navigate to="/" replace />} />  {/*fall back  */}
       </Routes>
+      </PeerProvider>
     </BrowserRouter>
   );
 }

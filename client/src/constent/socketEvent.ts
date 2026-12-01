@@ -19,40 +19,13 @@ export enum USER_EVENTS {
     USERS_LIST = "users-list",
 }
 
-export enum CHAT_EVENTS {
-    SEND_MESSAGE = "send-message",
-    RECEIVE_MESSAGE = "receive-message",
-    DELETE_MESSAGE = "delete-message",
-    EDIT_MESSAGE = "edit-message",
-}
-
-
-export enum CODE_EVENTS {
-    CODE_CHANGE = "code-change",
-    CODE_UPDATE = "code-update",
-    LANGUAGE_CHANGE = "language-change",
-    CURSOR_CHANGE = "cursor-change",
-    SAVE_CODE = "save-code",
-}
-
-
-export enum TYPING_EVENTS {
-    START_TYPING = "start-typing",
-    STOP_TYPING = "stop-typing",
-}
-
-
-export enum CONNECTION_EVENTS {
-    CONNECT = "connect",
-    DISCONNECT = "disconnect",
-    CONNECT_ERROR = "connect_error",
-}
-
-
-export enum WEBRTC_EVENTS {
-    OFFER = "offer",
-    ANSWER = "answer",
-    ICE_CANDIDATE = "ice-candidate",
-    CALL_USER = "call-user",
-    END_CALL = "end-call",
+export enum StreamServiceMsg {
+  USER_READY = "P",
+  STREAM_READY = "Q",
+  SIGNAL = "R",
+  STREAM = "S",
+  USER_DISCONNECTED = "T",
+  CAMERA_OFF = "U",
+  MIC_STATE = "V",
+  SPEAKER_STATE = "W",
 }
