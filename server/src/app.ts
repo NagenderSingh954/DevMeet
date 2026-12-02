@@ -6,7 +6,9 @@ import cors from "cors";
 import { ApiResponce } from './utils/ApiResponce.ts';
 import { corsOptions } from './constant/config.ts';
 import { disconnect } from 'cluster';
-import { ROOM_EVENTS } from './constant/socketEvent.ts';
+import { ROOM_EVENTS, USER_EVENTS } from './constant/socketEvent.ts';
+import { StreamServiceMsg } from './constant/messages.ts';
+import { handleSignal } from './services/web-RTC.ts';
 
 
 const app = express()
@@ -100,6 +102,10 @@ io.on("connection", (socket) => {
         socket.data.participantId = participantId;
 
         socket.emit(ROOM_EVENTS.ROOM_EXIST, true);
+        socket.to(roomId).emit(USER_EVENTS.USER_JOINED,{
+            userId:participantId,
+            name
+        })
 
         io.to(roomId).emit("room-info", {
             roomId,
@@ -121,6 +127,9 @@ io.on("connection", (socket) => {
             exist: roomExits
         })
     })
+    socket.on(StreamServiceMsg.SIGNAL, (data) => {
+    handleSignal(io, socket, userMap, data);
+});
     socket.on("typing", ({ spell }) => {
         let roomId = socket.data.roomId;
       

@@ -1,22 +1,16 @@
-import React,{useEffect, useRef} from 'react'
-import useMediaStream from '../../hooks/media'
+import React, { useEffect, useRef } from 'react'
+import useMediaStream from '../../hooks/useMedia'
 
 function ParticipantLog() {
-      const videoRef = useRef<HTMLVideoElement>(null);
+    const videoRef = useRef<HTMLVideoElement>(null);
 
-    const {
-        stream,
-        loading,
-        error,
-        getMedia,
-        stopMedia
-    } = useMediaStream();
+    const { stream, loading, getMedia, stopMedia, error } = useMediaStream();
     useEffect(() => {
         if (videoRef.current && stream) {
             videoRef.current.srcObject = stream;
         }
     }, [stream]);
-  return (
+    return (
         <div>
             <video
                 ref={videoRef}

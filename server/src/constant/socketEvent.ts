@@ -8,7 +8,7 @@ export enum ROOM_EVENTS {
     ROOM_JOINED = "room-joined",
     ROOM_LEFT = "room-left",
     ROOM_ERROR = "room-error",
-    ROOM_EXIST="room-exist"
+    ROOM_EXIST="room-exist",
 }
 
 

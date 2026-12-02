@@ -1,7 +1,5 @@
 "use client"
-import React, { useEffect } from 'react'
-
-
+import React, { useContext, useEffect } from 'react'
 import {
   Group,
   Panel,
@@ -15,20 +13,37 @@ import HtmlProvider from '../context/Providet.tsx';
 import Terminal from '../components/Terminal.tsx';
 import { useParams } from 'react-router-dom';
 import socket from '../utils/socket.ts';
-import { ROOM_EVENTS } from '../constent/socketEvent.ts';
+import { ROOM_EVENTS, StreamServiceMsg, USER_EVENTS } from '../constent/socketEvent.ts';
 import ParticipantLog from '../components/Communication/index.tsx';
+import { usePeer } from '../hooks/usePeer.tsx';
 
 
 
 function RoomPage() {
-  const {roomId}=useParams()
+  const { roomId } = useParams()
+  const { stopMedia, stream, getMedia, createPeer } = usePeer();
 
- useEffect(() => {
-    
-    
-}, [roomId]);
 
+  useEffect(() => {
+    getMedia();
+  }, [getMedia]);
 useEffect(() => {
+
+    const handleUserJoined = ({ userId }) => {
+        console.log("New participant joined:", userId);
+
+        createPeer(userId);
+    };
+
+    socket.on(USER_EVENTS.USER_JOINED, handleUserJoined);
+
+    return () => {
+        socket.off(USER_EVENTS.USER_JOINED, handleUserJoined);
+    };
+
+}, [socket, createPeer]);
+
+  useEffect(() => {
     const roomId = sessionStorage.getItem("roomId");
     const participantId = sessionStorage.getItem("devmeet_participant");
     const name = sessionStorage.getItem("devmeet_name");
@@ -37,24 +52,31 @@ useEffect(() => {
 
     // Don't reconnect if already connected and joined
     const handleConnect = () => {
-        socket.emit(ROOM_EVENTS.JOIN_ROOM, {
-            roomId,
-            participantId,
-            name
-        });
+      socket.emit(ROOM_EVENTS.JOIN_ROOM, {
+        roomId,
+        participantId,
+        name
+      });
     };
 
     if (socket.connected) {
-        handleConnect();
+      handleConnect();
     } else {
-        socket.once("connect", handleConnect);
-        socket.connect();
+      socket.once("connect", handleConnect);
+      socket.connect();
     }
 
+    createPeer();
+
+
     return () => {
-        socket.off("connect", handleConnect);
+      socket.off("connect", handleConnect);
     };
-}, []);
+  }, []);
+
+  useEffect(() => {
+
+  }, [])
 
 
 
@@ -70,7 +92,7 @@ useEffect(() => {
             <div className="h-full rounded-lg bg-gray-900">
               <div className="h-full w-full">
                 <Notepad />
-             
+
               </div>
             </div>
           </Panel>
@@ -79,38 +101,38 @@ useEffect(() => {
 
           <Panel defaultSize="80%" minSize="30%">
             <Group orientation="vertical">
-          <HtmlProvider>
-              <Panel defaultSize="75%" minSize="17%">
-                <Group orientation="horizontal">
-                  <Panel defaultSize="50%" minSize="15%">
-                    <div className="h-full rounded-lg bg-gray-900">
-                      <MonacoEditor />
-                    </div>
-                  </Panel>
-                  <Separator className="w-0.5 cursor-col-resize hover:bg-blue-500" />
-                  <Panel defaultSize="50%" minSize="15%">
-                    <div className="h-full rounded-lg bg-gray-900 ">
-                     <Preview/>
-                    </div>
-                  </Panel>
+              <HtmlProvider>
+                <Panel defaultSize="75%" minSize="17%">
+                  <Group orientation="horizontal">
+                    <Panel defaultSize="50%" minSize="15%">
+                      <div className="h-full rounded-lg bg-gray-900">
+                        <MonacoEditor />
+                      </div>
+                    </Panel>
+                    <Separator className="w-0.5 cursor-col-resize hover:bg-blue-500" />
+                    <Panel defaultSize="50%" minSize="15%">
+                      <div className="h-full rounded-lg bg-gray-900 ">
+                        <Preview />
+                      </div>
+                    </Panel>
 
-                </Group>
-              </Panel>
+                  </Group>
+                </Panel>
 
-              <Separator className="h-0.5 cursor-col-resize hover:bg-blue-500" />
+                <Separator className="h-0.5 cursor-col-resize hover:bg-blue-500" />
 
-              <Panel defaultSize="25%" minSize="17%">
-                <div className="h-full rounded-lg bg-gray-800">
-                 <Terminal/>
-                </div>
-              </Panel>
-          </HtmlProvider>
+                <Panel defaultSize="25%" minSize="17%">
+                  <div className="h-full rounded-lg bg-gray-800">
+                    <Terminal />
+                  </div>
+                </Panel>
+              </HtmlProvider>
             </Group>
           </Panel>
           <Separator className="w-0.5 cursor-col-resize hover:bg-blue-500" />
           <Panel defaultSize="20%" minSize="12%">
             <div className="h-full rounded-lg bg-gray-900 p-4">
-              <ParticipantLog/>
+              <ParticipantLog />
             </div>
           </Panel>
 
