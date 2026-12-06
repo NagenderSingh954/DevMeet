@@ -1,5 +1,5 @@
 "use client"
-import React, { useContext, useEffect } from 'react'
+import React, { useContext, useEffect, useRef } from 'react'
 import {
   Group,
   Panel,
@@ -21,39 +21,71 @@ import { usePeer } from '../hooks/usePeer.tsx';
 
 function RoomPage() {
   const { roomId } = useParams()
-  const { stopMedia, stream, getMedia, createPeer } = usePeer();
+  const {
+    stopMedia,
+    stream,
+    getMedia,
+    createPeer,
+    remoteStreams,
+    peers,
+    handleIncomingSignal
+  } = usePeer();
+  const hasJoinedRoom = useRef(false);
+
+
 
 
   useEffect(() => {
-    getMedia();
-  }, [getMedia]);
-useEffect(() => {
-
-    const handleUserJoined = ({ userId }) => {
-        console.log("New participant joined:", userId);
-
-        createPeer(userId);
+    const handleUserJoined = ({ userId, name }) => {
+      console.log("New participant joined:", userId);
+      createPeer(userId,true);
     };
 
+     const handleSignal = ({ senderUserID, signal }) => {
+    console.log("Received signal from:", senderUserID);
+
+    let peer = peers.get(senderUserID);
+
+    if (!peer) {
+        console.log("Creating receiver peer for:", senderUserID);
+        peer = createPeer(senderUserID, false);
+    }
+
+    console.log("Passing signal to peer.signal()");
+    peer.signal(signal);
+};
+    
+    
     socket.on(USER_EVENTS.USER_JOINED, handleUserJoined);
+    socket.on(StreamServiceMsg.SIGNAL,handleSignal)
+
 
     return () => {
-        socket.off(USER_EVENTS.USER_JOINED, handleUserJoined);
-    };
+      socket.off(USER_EVENTS.USER_JOINED, handleUserJoined);
+      socket.off(StreamServiceMsg.SIGNAL,handleSignal)
 
-}, [socket, createPeer]);
+    };
+  }, []);
+
 
   useEffect(() => {
-    const roomId = sessionStorage.getItem("roomId");
+
     const participantId = sessionStorage.getItem("devmeet_participant");
     const name = sessionStorage.getItem("devmeet_name");
+    const storedRoomId = sessionStorage.getItem("roomId");
 
-    if (!roomId || !participantId || !name) return;
+    const currentRoomId = roomId || storedRoomId;
 
-    // Don't reconnect if already connected and joined
+    if (!currentRoomId || !participantId || !name) return;
+
     const handleConnect = () => {
+
+
+      console.log("Socket connected. Joining room...");
+
+
       socket.emit(ROOM_EVENTS.JOIN_ROOM, {
-        roomId,
+        roomId: currentRoomId,
         participantId,
         name
       });
@@ -66,17 +98,13 @@ useEffect(() => {
       socket.connect();
     }
 
-    createPeer();
-
-
     return () => {
       socket.off("connect", handleConnect);
     };
-  }, []);
-
-  useEffect(() => {
-
   }, [])
+
+
+
 
 
 
@@ -132,7 +160,7 @@ useEffect(() => {
           <Separator className="w-0.5 cursor-col-resize hover:bg-blue-500" />
           <Panel defaultSize="20%" minSize="12%">
             <div className="h-full rounded-lg bg-gray-900 p-4">
-              <ParticipantLog />
+              <ParticipantLog remoteStreams={remoteStreams} />
             </div>
           </Panel>
 

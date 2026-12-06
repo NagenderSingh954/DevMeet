@@ -17,7 +17,7 @@ interface PeerContextType {
     stream: MediaStream | null;
     getMedia: () => Promise<MediaStream | null>;
     stopMedia: () => void;
-
+    remoteStreams: Map<string, MediaStream>;
     peers: Map<string, Instance>;
 
     createPeer: (userId: string) => void;
@@ -37,6 +37,9 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
         getMedia,
         stopMedia
     } = useMediaStream();
+    const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(
+        new Map()
+    );
 
     const peersRef = useRef<Map<string, Instance>>(new Map());
     const [peers, setPeers] = useState<Map<string, Instance>>(new Map());
@@ -46,52 +49,63 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
 
         setPeers(new Map(peersRef.current));
     }, []);
-
-    const createPeer = useCallback((userId: string) => {
-        if (!stream) {
-            console.log("Media stream is not available");
-            return;
-        }
-
-        if (peersRef.current.has(userId)) {
-            return;
-        }
-
-        const newPeer = new Peer({
-            initiator: true,
-            stream,
-            trickle: true
-        });
-
-        newPeer.on("signal", (signal) => {
-            socket.emit(StreamServiceMsg.SIGNAL, {
-                targetUserID: userId,
-                signal
+    const handleRemoteStream = useCallback(
+        (userId: string, remoteStream: MediaStream) => {
+            setRemoteStreams(prev => {
+                const updated = new Map(prev);
+                updated.set(userId, remoteStream);
+                return updated;
             });
+        },
+        []
+    );
+
+    const createPeer = useCallback((userId: string, initiator: boolean) => {
+        const existingPeer = peersRef.current.get(userId);
+
+        if (existingPeer) return existingPeer;
+
+        const peer = new Peer({
+            initiator,
+            trickle: true,
         });
 
-        newPeer.on("connect", () => {
-            console.log(`Connected with ${userId}`);
+        // Store peer against remote participant ID
+        peersRef.current.set(userId, peer);
+        peers.set(userId, peer)
+        peer.on("signal", (signal) => {
+            console.log(initiator?)
+            socket.emit(StreamServiceMsg.SIGNAL, {
+                userId,
+                signal
+            })
+
+        })
+        peer.on("connect", () => {
+            console.log("CONNECTED:", userId);
+
+            peer.send("Hello from DevMeet!");
         });
 
-        newPeer.on("stream", (remoteStream) => {
-            console.log(`Received stream from ${userId}`, remoteStream);
+        peer.on("data", (data) => {
+            console.log("Received:", data.toString());
+        });
+        peer.on("error", (err) => {
+            console.error("Peer error:", userId, err);
         });
 
-        newPeer.on("error", (err) => {
-            console.error(`Peer error with ${userId}:`, err);
-        });
-
-        newPeer.on("close", () => {
+        peer.on("close", () => {
+            console.log("Peer closed:", userId);
             peersRef.current.delete(userId);
-            setPeers(new Map(peersRef.current));
         });
 
-        addPeerToState(userId, newPeer);
+        return peer;
 
-    }, [stream, socket, addPeerToState]);
+    }, [socket]);
 
- 
+
+
+
     const handleIncomingSignal = useCallback((
         incomingSignal: SignalData,
         userId: string
@@ -103,13 +117,13 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
 
         const existingPeer = peersRef.current.get(userId);
 
-       
+
         if (existingPeer) {
             existingPeer.signal(incomingSignal);
             return;
         }
 
-       
+
         const newPeer = new Peer({
             initiator: false,
             stream,
@@ -154,7 +168,8 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
                 stopMedia,
                 peers,
                 createPeer,
-                handleIncomingSignal
+                handleIncomingSignal,
+                remoteStreams,
             }}
         >
             {children}

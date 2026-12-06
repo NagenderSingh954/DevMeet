@@ -54,7 +54,7 @@ io.on("connection", (socket) => {
             roomId,
             creatorId,
             participant: new Map([
-                [creatorId, {
+                [creatorId, {       //here creatir id regfer tp the pertici[ant id ]
                     participantId: creatorId,
                     socketId: socket.id,
                     online: true
@@ -76,10 +76,24 @@ io.on("connection", (socket) => {
             message: `${name} created the room`,
         });
     });
+//     let room = {
+//     roomId: "room_abc123",
+//     creatorId: "user_001",
+//     participant: new Map([
+//         ["user_001", {
+//             participantId: "user_001",
+//             socketId: "sock_7f8a9b2c",
+//             online: true
+//         }],
+//         ["user_002", {
+//             participantId: "user_002",
+//             socketId: "sock_3d4e5f6a",
+//             online: true
+//         }]
+//     ])
+// };
     socket.on(ROOM_EVENTS.JOIN_ROOM, ({ name, roomId, participantId }) => {
         const room = userMap.get(roomId);
-
-
         if (room === undefined) {
             return socket.emit(ROOM_EVENTS.ROOM_EXIST, false);
         }
@@ -105,13 +119,13 @@ io.on("connection", (socket) => {
         socket.to(roomId).emit(USER_EVENTS.USER_JOINED,{
             userId:participantId,
             name
-        })
+        })  // exclude the current user 
 
-        io.to(roomId).emit("room-info", {
-            roomId,
-            name,
-            message: `${name} joined the room`,
-        });
+        // io.to(roomId).emit("room-info", {
+        //     roomId,
+        //     name,
+        //     message: `${name} joined the room`,
+        // });  //also inclue the current user that joint
     });
     socket.on("msg", ({ message, roomId }) => {
         io.to(roomId).emit("msg-received", {
