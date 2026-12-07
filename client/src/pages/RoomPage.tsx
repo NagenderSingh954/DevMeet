@@ -16,6 +16,7 @@ import socket from '../utils/socket.ts';
 import { ROOM_EVENTS, StreamServiceMsg, USER_EVENTS } from '../constent/socketEvent.ts';
 import ParticipantLog from '../components/Communication/index.tsx';
 import { usePeer } from '../hooks/usePeer.tsx';
+import Stream from 'stream';
 
 
 
@@ -37,7 +38,7 @@ function RoomPage() {
 
   useEffect(() => {
     const handleUserJoined = ({ userId, name }) => {
-      console.log("New participant joined:", userId);
+      // console.log("New participant joined:", userId);
       createPeer(userId,true);
     };
 
@@ -66,8 +67,6 @@ function RoomPage() {
 
     };
   }, []);
-
-
   useEffect(() => {
 
     const participantId = sessionStorage.getItem("devmeet_participant");
@@ -103,7 +102,9 @@ function RoomPage() {
     };
   }, [])
 
-
+useEffect(()=>{
+  getMedia()
+},[])
 
 
 
@@ -160,7 +161,7 @@ function RoomPage() {
           <Separator className="w-0.5 cursor-col-resize hover:bg-blue-500" />
           <Panel defaultSize="20%" minSize="12%">
             <div className="h-full rounded-lg bg-gray-900 p-4">
-              <ParticipantLog remoteStreams={remoteStreams} />
+              <ParticipantLog  />
             </div>
           </Panel>
 

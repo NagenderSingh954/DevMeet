@@ -60,6 +60,7 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
         []
     );
 
+
     const createPeer = useCallback((userId: string, initiator: boolean) => {
         const existingPeer = peersRef.current.get(userId);
 
@@ -68,24 +69,28 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
         const peer = new Peer({
             initiator,
             trickle: true,
+            stream
         });
 
-        // Store peer against remote participant ID
+       
         peersRef.current.set(userId, peer);
         peers.set(userId, peer)
         peer.on("signal", (signal) => {
-            console.log(initiator?)
             socket.emit(StreamServiceMsg.SIGNAL, {
                 userId,
                 signal
-            })
-
+            })  //sending this to ther server 
         })
         peer.on("connect", () => {
             console.log("CONNECTED:", userId);
 
             peer.send("Hello from DevMeet!");
         });
+        peer.on("stream",(remortStream:MediaStream)=>{
+            console.log("Received the video Stream",remortStream)
+            handleRemoteStream(userId, remortStream);
+        })
+
 
         peer.on("data", (data) => {
             console.log("Received:", data.toString());

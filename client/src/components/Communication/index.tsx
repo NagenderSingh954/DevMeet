@@ -1,29 +1,38 @@
 import { useEffect, useRef } from "react";
 import { usePeer } from "../../hooks/usePeer";
+import useMediaStream from "../../hooks/useMedia";
 
 
 interface ParticipantLogProps {
     remoteStreams: Map<string, MediaStream>;
 }
 
-function ParticipantLog({ remoteStreams }: ParticipantLogProps) {
+function ParticipantLog() {
     const videoRef = useRef<HTMLVideoElement>(null);
 
     const {
         stream,
-        loading,
         getMedia,
         stopMedia,
-        error
+       remoteStreams
     } = usePeer();
-    useEffect(() => {
-    if (videoRef.current && stream) {
-        videoRef.current.srcObject = stream;
-    }
-    // return () => {
-    //     videoRef.current.srcObject = null;
-    // };
+    const {error}=useMediaStream()
+  useEffect(() => {
+    const video = videoRef.current;
 
+    if (!video) return;
+
+    video.srcObject = stream ?? null;
+
+    if (stream) {
+        video.play().catch(err => {
+            console.error("Local video playback error:", err);
+        });
+    }
+
+    return () => {
+        video.srcObject = null;
+    };
 }, [stream]);
 useEffect(() => {
     let permissionStatus: PermissionStatus;
@@ -52,7 +61,7 @@ useEffect(() => {
     };
 
     listenPermission();
-
+    console.log("This is the remort Stream we are using ",remoteStreams)
     return () => {
         if (permissionStatus) {
             permissionStatus.onchange = null;
