@@ -3,6 +3,7 @@ import { Code2, Sparkles, Terminal } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { createMenuConfig } from '../toolbar/menu-config.tsx';
 import Run from '../toolbar/Run.tsx';
+import RoomAction from '../toolbar/RoomAction.tsx';
 
 
 interface NavbarProps {
@@ -39,8 +40,8 @@ const menuButton = createMenuConfig(
       <div>
           <Run/>
       </div>
-      <div>
-        jhsf
+      <div className=' h-full'>
+          <RoomAction/>
       </div>
     </nav>
   );

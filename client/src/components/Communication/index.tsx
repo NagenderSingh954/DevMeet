@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePeer } from "../../hooks/usePeer";
 import useMediaStream from "../../hooks/useMedia";
+import { getCurrentUser } from "../../utils/name";
 
 
 interface ParticipantLogProps {
@@ -9,6 +10,8 @@ interface ParticipantLogProps {
 
 function ParticipantLog() {
     const videoRef = useRef<HTMLVideoElement>(null);
+    const [name,setName]=useState('')
+   
 
     const {
         stream,
@@ -36,6 +39,8 @@ function ParticipantLog() {
 }, [stream]);
 useEffect(() => {
     let permissionStatus: PermissionStatus;
+    let tm=getCurrentUser();
+    setName(tm)
 
     const listenPermission = async () => {
         try {
@@ -71,48 +76,26 @@ useEffect(() => {
 
 
     return (
-        <div>
-            {/* Local participant */}
-            <div>
-                <h3>You</h3>
+<div className="h-full w-full overflow-y-auto">
+    <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(min(100%,210px),1fr))] auto-rows-max content-start gap-3 py-2">
 
-                <video
-                    ref={videoRef}
-                    autoPlay
-                    muted
-                    playsInline
-                />
+    {Array.from({ length: 5 }).map((_, index) => (
+        <div
+            key={index}
+            className="relative aspect-video bg-[#252526] rounded-lg overflow-hidden flex items-center justify-center"
+        >
+            <div className="w-14 h-14 rounded-full bg-blue-600 flex items-center justify-center text-white text-xl">
+                {name}
             </div>
 
-            {/* Remote participants */}
-            {Array.from(remoteStreams.entries()).map(
-                ([userId, remoteStream]) => (
-                    <div key={userId}>
-                        <h3>{userId}</h3>
-
-                        <video
-                            autoPlay
-                            playsInline
-                            ref={(video) => {
-                                if (video) {
-                                    video.srcObject = remoteStream;
-                                }
-                            }}
-                        />
-                    </div>
-                )
-            )}
-
-            {/* <button onClick={getMedia} disabled={loading}>
-                {loading ? "Getting access..." : "Start Camera"}
-            </button> */}
-
-            <button onClick={stopMedia}>
-                Stop Camera
-            </button>
-
-            {error && <p>{error}</p>}
+            <span className="absolute bottom-2 left-3 text-white text-sm">
+                Participant {index + 1}
+            </span>
         </div>
+    ))}
+
+    </div>
+</div>
     );
 }
 
