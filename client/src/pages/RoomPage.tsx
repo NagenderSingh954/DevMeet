@@ -28,7 +28,7 @@ function RoomPage() {
     getMedia,
     createPeer,
     remoteStreams,
-    peers,
+    peersRef,
     handleIncomingSignal
   } = usePeer();
   const hasJoinedRoom = useRef(false);
@@ -39,34 +39,34 @@ function RoomPage() {
   useEffect(() => {
     const handleUserJoined = ({ userId, name }) => {
       // console.log("New participant joined:", userId);
-      createPeer(userId,true);
+      createPeer(userId, true);
     };
 
-     const handleSignal = ({ senderUserID, signal }) => {
-    console.log("Received signal from:", senderUserID);
+    const handleSignal = ({ senderUserID, signal }) => {
+      console.log("Received signal from:", senderUserID);
 
-    let peer = peers.get(senderUserID);
+      let peer = peersRef.current.get(senderUserID);
 
-    if (!peer) {
+      if (!peer) {
         console.log("Creating receiver peer for:", senderUserID);
         peer = createPeer(senderUserID, false);
-    }
+      }
 
-    console.log("Passing signal to peer.signal()");
-    peer.signal(signal);
-};
-    
-    
+      console.log("Passing signal to peer.signal()");
+      peer.signal(signal);
+    };
+
+
     socket.on(USER_EVENTS.USER_JOINED, handleUserJoined);
-    socket.on(StreamServiceMsg.SIGNAL,handleSignal)
+    socket.on(StreamServiceMsg.SIGNAL, handleSignal)
 
 
     return () => {
       socket.off(USER_EVENTS.USER_JOINED, handleUserJoined);
-      socket.off(StreamServiceMsg.SIGNAL,handleSignal)
+      socket.off(StreamServiceMsg.SIGNAL, handleSignal)
 
     };
-  }, []);
+  }, [stream]);
   useEffect(() => {
 
     const participantId = sessionStorage.getItem("devmeet_participant");
@@ -102,9 +102,9 @@ function RoomPage() {
     };
   }, [])
 
-useEffect(()=>{
-  getMedia()
-},[])
+  useEffect(() => {
+    getMedia()
+  }, [])
 
 
 
@@ -161,7 +161,7 @@ useEffect(()=>{
           <Separator className="w-0.5 cursor-col-resize hover:bg-blue-500" />
           <Panel defaultSize="20%" minSize="12%">
             <div className="h-full rounded-lg bg-gray-900 p-4">
-              <ParticipantLog  />
+              <ParticipantLog />
             </div>
           </Panel>
 

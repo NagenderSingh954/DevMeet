@@ -4,7 +4,8 @@ import {
     useCallback,
     useRef,
     useState,
-    type ReactNode
+    type ReactNode,
+    type RefObject
 } from "react";
 
 import Peer from "simple-peer";
@@ -18,9 +19,9 @@ interface PeerContextType {
     getMedia: () => Promise<MediaStream | null>;
     stopMedia: () => void;
     remoteStreams: Map<string, MediaStream>;
-    peers: Map<string, Instance>;
+    peersRef: RefObject<Map<string, Instance>>;
 
-    createPeer: (userId: string) => void;
+    createPeer: (userId: string, initiator: boolean) => Instance;
     handleIncomingSignal: (incomingSignal: SignalData, userId: string) => void;
 }
 
@@ -42,13 +43,6 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
     );
 
     const peersRef = useRef<Map<string, Instance>>(new Map());
-    const [peers, setPeers] = useState<Map<string, Instance>>(new Map());
-
-    const addPeerToState = useCallback((userId: string, peer: Instance) => {
-        peersRef.current.set(userId, peer);
-
-        setPeers(new Map(peersRef.current));
-    }, []);
     const handleRemoteStream = useCallback(
         (userId: string, remoteStream: MediaStream) => {
             setRemoteStreams(prev => {
@@ -72,9 +66,7 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
             stream
         });
 
-       
         peersRef.current.set(userId, peer);
-        peers.set(userId, peer)
         peer.on("signal", (signal) => {
             socket.emit(StreamServiceMsg.SIGNAL, {
                 userId,
@@ -106,7 +98,7 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
 
         return peer;
 
-    }, [socket]);
+    }, [socket,stream,handleRemoteStream]);
 
 
 
@@ -156,14 +148,13 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
 
         newPeer.on("close", () => {
             peersRef.current.delete(userId);
-            setPeers(new Map(peersRef.current));
         });
 
-        addPeerToState(userId, newPeer);
+        peersRef.current.set(userId, newPeer);
 
         newPeer.signal(incomingSignal);
 
-    }, [stream, socket, addPeerToState]);
+    }, [stream, socket]);
 
     return (
         <PeerContext.Provider
@@ -171,7 +162,7 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
                 stream,
                 getMedia,
                 stopMedia,
-                peers,
+                peersRef,
                 createPeer,
                 handleIncomingSignal,
                 remoteStreams,

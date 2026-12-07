@@ -29,8 +29,8 @@ export const HomePage: React.FC = () => {
         alert("Room ID and username are required");
         return;
     }
-    // const creatorId = crypto.randomUUID();
-    const creatorId = `user_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    const creatorId = crypto.randomUUID();
+    // const creatorId = `user_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
     console.log("creatorId:", creatorId)
 
     sessionStorage.setItem('devmeet_creatorId', creatorId);
@@ -60,8 +60,8 @@ const handleJoinRoom = (name: string, roomId: string) => {
         return;
     }
 
-    // const participantId = crypto.randomUUID();
-    const participantId = `user_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    const participantId = crypto.randomUUID();
+    // const participantId = `user_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
     const join = () => {
         socket.once(ROOM_EVENTS.ROOM_EXIST, (data: boolean) => {

@@ -43,39 +43,39 @@ export default function useMediaStream() {
         return stream;
     };
 
-    // const getMedia = useCallback(async () => {
-    //     try {
-    //         setLoading(true)
+    const getMedia = useCallback(async () => {
+        try {
+            setLoading(true)
 
-    //         let mediaStream = await navigator.mediaDevices.getUserMedia({
-    //             video: true,
-    //             audio: true
-    //         });
+            let mediaStream = await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: true
+            });
 
-    //         streamRef.current = mediaStream;
-    //         setStream(mediaStream)
-    //         return mediaStream
+            streamRef.current = mediaStream;
+            setStream(mediaStream)
+            return mediaStream
 
-    //     } catch (err) {
+        } catch (err) {
 
-    //         setError(
-    //             err instanceof Error
-    //                 ? err.message
-    //                 : "Unable to access camera or microphone"
-    //         );
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to access camera or microphone"
+            );
 
-    //         return null;
-    //     } finally {
-    //         setLoading(false)
-    //     }
-    // })
-    const getMedia = async () => {
-    const media = testingStream();
+            return null;
+        } finally {
+            setLoading(false)
+        }
+    })
+//     const getMedia =  async () => {
+//     const media = testingStream();
 
-    setStream(media);
+//     setStream(media);
 
-    return media;
-};
+//     return media;
+// };
     const stopMedia = useCallback(() => {
         streamRef.current?.getTracks().forEach(track => track.stop());
 
