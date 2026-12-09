@@ -1,6 +1,17 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 
+export interface MediaDeviceOption {
+    id: string;
+    name: string;
+}
+
+const DEVICE_FALLBACK_LABELS: Record<MediaDeviceKind, string> = {
+    videoinput: "Camera",
+    audioinput: "Microphone",
+    audiooutput: "Speaker",
+};
+
 export default function useMediaStream() {
     const [stream, setStream] = useState<MediaStream | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -42,46 +53,76 @@ export default function useMediaStream() {
     
         return stream;
     };
-
-    const getMedia = useCallback(async () => {
+    const getDevicesByKind = useCallback(async (kind: MediaDeviceKind): Promise<MediaDeviceOption[]> => {
         try {
-            setLoading(true)
+            if (!navigator.mediaDevices?.enumerateDevices) {
+                return [];
+            }
 
-            let mediaStream = await navigator.mediaDevices.getUserMedia({
-                video: true,
-                audio: true
-            });
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const fallbackLabel = DEVICE_FALLBACK_LABELS[kind];
 
-            streamRef.current = mediaStream;
-            setStream(mediaStream)
-            return mediaStream
-
+            return devices
+                .filter(device => device.kind === kind)
+                .map((device, index) => ({
+                    id: device.deviceId || `${kind}-${index}`,
+                    name: device.label || `${fallbackLabel} ${index + 1}`,
+                }));
         } catch (err) {
-
             setError(
                 err instanceof Error
                     ? err.message
-                    : "Unable to access camera or microphone"
+                    : "Unable to list media devices"
             );
-
-            return null;
-        } finally {
-            setLoading(false)
+            return [];
         }
-    })
-//     const getMedia =  async () => {
-//     const media = testingStream();
+    }, []);
 
-//     setStream(media);
+    const getCamerasDetail = useCallback(() => getDevicesByKind("videoinput"), [getDevicesByKind]);
+    const getMicsDetail = useCallback(() => getDevicesByKind("audioinput"), [getDevicesByKind]);
+    const getSpeakersDetail = useCallback(() => getDevicesByKind("audiooutput"), [getDevicesByKind]);
 
-//     return media;
-// };
+    // const getMedia = useCallback(async () => {
+    //     try {
+    //         setLoading(true)
+
+    //         let mediaStream = await navigator.mediaDevices.getUserMedia({
+    //             video: true,
+    //             audio: true
+    //         });
+
+    //         streamRef.current = mediaStream;
+    //         setStream(mediaStream)
+    //         return mediaStream
+
+    //     } catch (err) {
+
+    //         setError(
+    //             err instanceof Error
+    //                 ? err.message
+    //                 : "Unable to access camera or microphone"
+    //         );
+
+    //         return null;
+    //     } finally {
+    //         setLoading(false)
+    //     }
+    // }, [])
+    const getMedia = useCallback(async () => {
+        streamRef.current?.getTracks().forEach(track => track.stop());
+        const media = testingStream();
+
+        streamRef.current = media;
+        setStream(media);
+
+        return media;
+    }, []);
     const stopMedia = useCallback(() => {
         streamRef.current?.getTracks().forEach(track => track.stop());
 
         streamRef.current = null;
         setStream(null);
-    })
+    }, [])
     useEffect(() => {
         return () => streamRef.current?.getTracks().forEach(track => track.stop());
     }, [])
@@ -92,5 +133,8 @@ export default function useMediaStream() {
         error,
         getMedia,
         stopMedia,
+        getCamerasDetail,
+        getMicsDetail,
+        getSpeakersDetail,
     };
 }

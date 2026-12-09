@@ -130,11 +130,13 @@ logs
 
 node_modules
 bower_components
+Abcd
 
 *.sublime*
 
 psd
 thumb
 sketch
+
 
 # End of https://mrkandreev.name/snippets/gitignore-generator/#Node,react

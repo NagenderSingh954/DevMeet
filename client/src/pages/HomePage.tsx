@@ -24,10 +24,10 @@ export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const actionCardRef = useRef<HTMLDivElement>(null);
 
-  const handleCreateRoom = (name: string,roomId:string) => {
-     if (!roomId.trim() || !name.trim()) {
-        alert("Room ID and username are required");
-        return;
+  const handleCreateRoom = (name: string, roomId: string) => {
+    if (!roomId.trim() || !name.trim()) {
+      alert("Room ID and username are required");
+      return;
     }
     const creatorId = crypto.randomUUID();
     // const creatorId = `user_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
@@ -41,10 +41,10 @@ export const HomePage: React.FC = () => {
 
 
     socket.connect();
-    socket.emit(ROOM_EVENTS.CREATE_ROOM,{
-     name,
-     roomId,
-     creatorId
+    socket.emit(ROOM_EVENTS.CREATE_ROOM, {
+      name,
+      roomId,
+      creatorId
     })
 
 
@@ -53,48 +53,45 @@ export const HomePage: React.FC = () => {
     navigate(`/room/${roomId}`, { state: { name, isHost: true } });
   };
 
-const handleJoinRoom = (name: string, roomId: string) => {
+  const handleJoinRoom = (name: string, roomId: string) => {
 
     if (!roomId.trim() || !name.trim()) {
-        alert("Room ID and username are required");
-        return;
+      alert("Room ID and username are required");
+      return;
     }
 
     const participantId = crypto.randomUUID();
     // const participantId = `user_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
     const join = () => {
-        socket.once(ROOM_EVENTS.ROOM_EXIST, (data: boolean) => {
+      socket.once(ROOM_EVENTS.ROOM_STATUS, (data: { roomId: string; exist: boolean }) => {
 
-            if (!data) {
-                alert("Room does not exist!");
-                return;
-            }
+        if (!data.exist) {
+          alert("Room does not exist!");
+          return;
+        }
 
-            sessionStorage.setItem("devmeet_participant", participantId);
-            sessionStorage.setItem("devmeet_role", "Participant");
-            sessionStorage.setItem("devmeet_name", name);
-            sessionStorage.setItem('roomId', roomId);
-
-            navigate(`/room/${roomId}`, {
-                state: { name, isHost: false }
-            });
+        sessionStorage.setItem("devmeet_participant", participantId);
+        sessionStorage.setItem("devmeet_role", "Participant");
+        sessionStorage.setItem("devmeet_name", name);
+        sessionStorage.setItem('roomId', roomId);
+        navigate(`/room/${roomId}`, {
+          state: { name, isHost: false }
         });
+      });
 
-        socket.emit(ROOM_EVENTS.JOIN_ROOM, {
-            name,
-            roomId,
-            participantId
-        });
+      socket.emit(ROOM_EVENTS.ROOM_EXIST, {
+          roomId,
+      });
     };
 
     if (socket.connected) {
-        join();
+      join();
     } else {
-        socket.once("connect", join);
-        socket.connect();
+      socket.once("connect", join);
+      socket.connect();
     }
-};
+  };
 
   const handleQuickDemo = () => {
     const demoId = roomIdGenerate();

@@ -1,5 +1,5 @@
 "use client"
-import React, { useContext, useEffect, useRef } from 'react'
+import React, { useContext, useEffect, useRef, useState } from 'react'
 import {
   Group,
   Panel,
@@ -32,24 +32,42 @@ function RoomPage() {
     handleIncomingSignal
   } = usePeer();
   const hasJoinedRoom = useRef(false);
-
-
-
+  const [mediaReady, setMediaReady] = useState(false);
 
   useEffect(() => {
-    const handleUserJoined = ({ userId, name }) => {
+    let active = true;
+    getMedia().finally(() => {
+      if (active) {
+        setMediaReady(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleUserJoined = ({ userId, name }: { userId: string; name?: string }) => {
       // console.log("New participant joined:", userId);
-      createPeer(userId, true);
+      createPeer(userId, true, name);
     };
 
-    const handleSignal = ({ senderUserID, signal }) => {
-      console.log("Received signal from:", senderUserID);
+    const handleSignal = ({
+      senderUserID,
+      signal,
+      name,
+    }: {
+      senderUserID: string;
+      signal: any;
+      name?: string;
+    }) => {
+      console.log("Received signal from:", senderUserID, "name:", name);
 
       let peer = peersRef.current.get(senderUserID);
 
       if (!peer) {
         console.log("Creating receiver peer for:", senderUserID);
-        peer = createPeer(senderUserID, false);
+        peer = createPeer(senderUserID, false, name);
       }
 
       console.log("Passing signal to peer.signal()");
@@ -66,8 +84,9 @@ function RoomPage() {
       socket.off(StreamServiceMsg.SIGNAL, handleSignal)
 
     };
-  }, [stream]);
+  }, [stream, createPeer, peersRef]);
   useEffect(() => {
+    if (!mediaReady || hasJoinedRoom.current) return;
 
     const participantId = sessionStorage.getItem("devmeet_participant");
     const name = sessionStorage.getItem("devmeet_name");
@@ -78,7 +97,8 @@ function RoomPage() {
     if (!currentRoomId || !participantId || !name) return;
 
     const handleConnect = () => {
-
+      if (hasJoinedRoom.current) return;
+      hasJoinedRoom.current = true;
 
       console.log("Socket connected. Joining room...");
 
@@ -100,20 +120,16 @@ function RoomPage() {
     return () => {
       socket.off("connect", handleConnect);
     };
-  }, [])
-
-  useEffect(() => {
-    getMedia()
-  }, [])
+  }, [mediaReady, roomId])
 
 
 
 
 
   return (
-    <>
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-gray-950 text-white">
       <Navbar></Navbar>
-      <div className="h-screen w-full bg-gray-950  text-white">
+      <div className="min-h-0 flex-1 w-full">
 
         <Group orientation="horizontal">
 
@@ -167,7 +183,7 @@ function RoomPage() {
 
         </Group>
       </div>
-    </>
+    </div>
   )
 }
 

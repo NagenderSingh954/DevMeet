@@ -57,6 +57,7 @@ io.on("connection", (socket) => {
                 [creatorId, {       //here creatir id regfer tp the pertici[ant id ]
                     participantId: creatorId,
                     socketId: socket.id,
+                    name,
                     online: true
                 }]
             ])
@@ -69,6 +70,7 @@ io.on("connection", (socket) => {
         console.log(`${name} created room: ${roomId}`);
         socket.data.roomId = roomId;
         socket.data.participantId = creatorId;
+        socket.data.name = name
 
         io.to(roomId).emit("room-info", {
             roomId,
@@ -76,22 +78,22 @@ io.on("connection", (socket) => {
             message: `${name} created the room`,
         });
     });
-//     let room = {
-//     roomId: "room_abc123",
-//     creatorId: "user_001",
-//     participant: new Map([
-//         ["user_001", {
-//             participantId: "user_001",
-//             socketId: "sock_7f8a9b2c",
-//             online: true
-//         }],
-//         ["user_002", {
-//             participantId: "user_002",
-//             socketId: "sock_3d4e5f6a",
-//             online: true
-//         }]
-//     ])
-// };
+    //     let room = {
+    //     roomId: "room_abc123",
+    //     creatorId: "user_001",
+    //     participant: new Map([
+    //         ["user_001", {
+    //             participantId: "user_001",
+    //             socketId: "sock_7f8a9b2c",
+    //             online: true
+    //         }],
+    //         ["user_002", {
+    //             participantId: "user_002",
+    //             socketId: "sock_3d4e5f6a",
+    //             online: true
+    //         }]
+    //     ])                           // this is the refrece of the Map in teh backed 
+    // };
     socket.on(ROOM_EVENTS.JOIN_ROOM, ({ name, roomId, participantId }) => {
         const room = userMap.get(roomId);
         if (room === undefined) {
@@ -101,11 +103,13 @@ io.on("connection", (socket) => {
 
         if (existing) {
             existing.socketId = socket.id;
+            existing.name = name;
             existing.online = true;
         } else {
             room.participant.set(participantId, {
                 participantId,
                 socketId: socket.id,
+                name,
                 online: true
             });
         }
@@ -114,10 +118,11 @@ io.on("connection", (socket) => {
 
         socket.data.roomId = roomId;
         socket.data.participantId = participantId;
+        socket.data.name = name
 
         socket.emit(ROOM_EVENTS.ROOM_EXIST, true);
-        socket.to(roomId).emit(USER_EVENTS.USER_JOINED,{
-            userId:participantId,
+        socket.to(roomId).emit(USER_EVENTS.USER_JOINED, {
+            userId: participantId,
             name
         })  // exclude the current user 
 
@@ -127,14 +132,10 @@ io.on("connection", (socket) => {
         //     message: `${name} joined the room`,
         // });  //also inclue the current user that joint
     });
-    socket.on("msg", ({ message, roomId }) => {
-        io.to(roomId).emit("msg-received", {
-            message
-        })
-    })
+
 
     socket.on(ROOM_EVENTS.ROOM_EXIST, ({ roomId }) => {
-        let roomExits = io.sockets.adapter.rooms.has(roomId)
+        let roomExits = io.sockets.adapter.rooms.has(roomId) || userMap.has(roomId)
         // console.log(roomExits,roomId)
         socket.emit(ROOM_EVENTS.ROOM_STATUS, {
             roomId,
@@ -142,37 +143,42 @@ io.on("connection", (socket) => {
         })
     })
     socket.on(StreamServiceMsg.SIGNAL, (data) => {
-    handleSignal(io, socket, userMap, data);
-});
+        handleSignal(io, socket, userMap, data);
+    });
     socket.on("typing", ({ spell }) => {
         let roomId = socket.data.roomId;
-      
+
 
         if (!roomId) return
         socket.to(roomId).emit("aaya", { spell });
     })
+    socket.on("msg", ({ message, roomId }) => {
+        io.to(roomId).emit("msg-received", {
+            message
+        })
+    })
 
 
     const disconnectTimers = new Map<string, NodeJS.Timeout>();
-socket.on("disconnect", () => {
-    const { roomId, participantId } = socket.data;
+    socket.on("disconnect", () => {
+        const { roomId, participantId } = socket.data;
 
-    if (!roomId || !participantId) return;
+        if (!roomId || !participantId) return;
 
-    const room = userMap.get(roomId);
-    if (!room) return;
+        const room = userMap.get(roomId);
+        if (!room) return;
 
-    const participant = room.participant.get(participantId);
+        const participant = room.participant.get(participantId);
 
-    if (!participant || participant.socketId !== socket.id) return;
+        if (!participant || participant.socketId !== socket.id) return;
 
-    participant.online = false;
+        participant.online = false;
 
-    io.to(roomId).emit(
-        "ROOM_UPDATED",
-        [...room.participant.values()]
-    );
-});
+        io.to(roomId).emit(
+            "ROOM_UPDATED",
+            [...room.participant.values()]
+        );
+    });
 
 
 })

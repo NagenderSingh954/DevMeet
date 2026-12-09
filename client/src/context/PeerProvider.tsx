@@ -18,11 +18,15 @@ interface PeerContextType {
     stream: MediaStream | null;
     getMedia: () => Promise<MediaStream | null>;
     stopMedia: () => void;
-    remoteStreams: Map<string, MediaStream>;
+    remoteStreams: Map<string, RemoteUser>;
     peersRef: RefObject<Map<string, Instance>>;
 
-    createPeer: (userId: string, initiator: boolean) => Instance;
-    handleIncomingSignal: (incomingSignal: SignalData, userId: string) => void;
+    createPeer: (userId: string, initiator: boolean, name?: string) => Instance;
+    handleIncomingSignal: (incomingSignal: SignalData, userId: string, name?: string) => void;
+}
+export interface RemoteUser {
+    remoteStream: MediaStream;
+    name: string;
 }
 
 export const PeerContext = createContext<PeerContextType | null>(null);
@@ -32,22 +36,23 @@ interface PeerProviderProps {
     socket: Socket;
 }
 
+
 const PeerProvider = ({ children, socket }: PeerProviderProps) => {
     const {
         stream,
         getMedia,
         stopMedia
     } = useMediaStream();
-    const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(
+    const [remoteStreams, setRemoteStreams] = useState<Map<string, RemoteUser>>(
         new Map()
     );
 
     const peersRef = useRef<Map<string, Instance>>(new Map());
     const handleRemoteStream = useCallback(
-        (userId: string, remoteStream: MediaStream) => {
+        (userId: string, remoteStream: MediaStream, name?: string) => {
             setRemoteStreams(prev => {
                 const updated = new Map(prev);
-                updated.set(userId, remoteStream);
+                updated.set(userId, { remoteStream, name: name || userId });
                 return updated;
             });
         },
@@ -55,7 +60,7 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
     );
 
 
-    const createPeer = useCallback((userId: string, initiator: boolean) => {
+    const createPeer = useCallback((userId: string, initiator: boolean, name?: string) => {
         const existingPeer = peersRef.current.get(userId);
 
         if (existingPeer) return existingPeer;
@@ -63,7 +68,7 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
         const peer = new Peer({
             initiator,
             trickle: true,
-            stream
+            stream: stream ?? undefined
         });
 
         peersRef.current.set(userId, peer);
@@ -78,9 +83,9 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
 
             peer.send("Hello from DevMeet!");
         });
-        peer.on("stream",(remortStream:MediaStream)=>{
-            console.log("Received the video Stream",remortStream)
-            handleRemoteStream(userId, remortStream);
+        peer.on("stream", (remortStream: MediaStream) => {
+            console.log("Received the video Stream", remortStream)
+            handleRemoteStream(userId, remortStream, name);
         })
 
 
@@ -94,11 +99,17 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
         peer.on("close", () => {
             console.log("Peer closed:", userId);
             peersRef.current.delete(userId);
+            setRemoteStreams(prev => {
+                if (!prev.has(userId)) return prev;
+                const updated = new Map(prev);
+                updated.delete(userId);
+                return updated;
+            });
         });
 
         return peer;
 
-    }, [socket,stream,handleRemoteStream]);
+    }, [socket, stream, handleRemoteStream]);
 
 
 

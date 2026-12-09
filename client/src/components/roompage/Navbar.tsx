@@ -1,9 +1,10 @@
-import React,{useState} from 'react';
+import React,{useEffect, useState} from 'react';
 import { Code2, Sparkles, Terminal } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { createMenuConfig } from '../toolbar/menu-config.tsx';
 import Run from '../toolbar/Run.tsx';
 import RoomAction from '../toolbar/RoomAction.tsx';
+import { getInitialsName } from '../../utils/name.ts';
 
 
 interface NavbarProps {
@@ -19,6 +20,8 @@ const [settings, setSettings] = useState({
   webcam: true,
   livePreview: true,
 });
+const [userName,setUserName]=useState("")
+
 
 const menuButton = createMenuConfig(
   settings.modKey,
@@ -27,6 +30,10 @@ const menuButton = createMenuConfig(
   settings.webcam,
   settings.livePreview
 );
+useEffect(()=>{
+  let rawName=sessionStorage.getItem("devmeet_name")||"US"
+ setUserName( getInitialsName(rawName));
+},[])
 
 
 
@@ -41,7 +48,7 @@ const menuButton = createMenuConfig(
           <Run/>
       </div>
       <div className=' h-full'>
-          <RoomAction/>
+          <RoomAction name={userName}/>
       </div>
     </nav>
   );
