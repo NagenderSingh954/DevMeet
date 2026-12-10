@@ -1,5 +1,6 @@
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { Toaster,toast } from "sonner";
 import {
   Check,
   ChevronUp,
@@ -11,6 +12,7 @@ import {
   VolumeOff,
 } from 'lucide-react';
 import useMediaStream, { type MediaDeviceOption } from '../../hooks/useMedia';
+import { usePeer } from '../../hooks/usePeer';
 
 type ControlType = "camera" | "mic" | "speaker";
 
@@ -20,11 +22,35 @@ const MENU_TITLES: Record<ControlType, string> = {
   speaker: "Select Speaker",
 };
 
-function MediaOptions() {
+interface MediaOptionsProps {
+  camera: boolean;
+  setCamera: Dispatch<SetStateAction<boolean>>;
+  mic: boolean;
+  setMic: Dispatch<SetStateAction<boolean>>;
+}
+
+function MediaOptions({ camera, setCamera, mic, setMic }: MediaOptionsProps) {
   const { getCamerasDetail, getMicsDetail, getSpeakersDetail } = useMediaStream();
-  const [camera, setCamera] = useState(false);
-  const [mic, setMic] = useState(false);
-  const [speaker, setSpeaker] = useState(false);
+  const {
+    mediaError,
+    startCamera,
+    stopCamera,
+    startMic,
+    stopMic,
+    speakerEnabled,
+    setSpeakerEnabled,
+    selectedSpeakerId,
+    setSelectedSpeakerId,
+  } = usePeer();
+
+  useEffect(() => {
+    if (!mediaError) return;
+
+    toast.error(mediaError.title, {
+      duration: 3000,
+      description: mediaError.message,
+    });
+  }, [mediaError]);
 
   const [openMenu, setOpenMenu] = useState<ControlType | null>(null);
   const [devices, setDevices] = useState<MediaDeviceOption[]>([]);
@@ -33,6 +59,8 @@ function MediaOptions() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const activeMenuRef = useRef<ControlType | null>(null);
+
+
 
   useEffect(() => {
     if (!openMenu) return;
@@ -87,13 +115,49 @@ function MediaOptions() {
     }
   };
 
+  const handleCameraToggle = async () => {
+    if (camera) {
+      setCamera(false);
+      stopCamera();
+      return;
+    }
+
+    const media = await startCamera(selectedDevices.camera);
+    if (!media) {
+      setCamera(false);
+      return;
+    }
+
+    setCamera(true);
+  };
+
+  const handleMicToggle = async () => {
+    if (mic) {
+      setMic(false);
+      stopMic();
+      return;
+    }
+
+    const media = await startMic(selectedDevices.mic);
+    if (!media) {
+      setMic(false);
+      return;
+    }
+
+    setMic(true);
+  };
+
+  const handleSpeakerToggle = () => {
+    setSpeakerEnabled(!speakerEnabled);
+  };
+
   const controls = [
     {
       name: "camera" as ControlType,
       label: "Toggle camera",
       menuLabel: "Select camera",
       active: camera,
-      onClick: () => setCamera(prev => !prev),
+      onClick: handleCameraToggle,
       activeIcon: VideoIcon,
       inactiveIcon: VideoOff,
       arrowAction: () => handleToggleMenu("camera", getCamerasDetail),
@@ -103,7 +167,7 @@ function MediaOptions() {
       label: "Toggle microphone",
       menuLabel: "Select microphone",
       active: mic,
-      onClick: () => setMic(prev => !prev),
+      onClick: handleMicToggle,
       activeIcon: Mic,
       inactiveIcon: MicOff,
       arrowAction: () => handleToggleMenu("mic", getMicsDetail),
@@ -112,8 +176,8 @@ function MediaOptions() {
       name: "speaker" as ControlType,
       label: "Toggle speaker",
       menuLabel: "Select speaker",
-      active: speaker,
-      onClick: () => setSpeaker(prev => !prev),
+      active: speakerEnabled,
+      onClick: handleSpeakerToggle,
       activeIcon: Volume2,
       inactiveIcon: VolumeOff,
       arrowAction: () => handleToggleMenu("speaker", getSpeakersDetail),
@@ -122,6 +186,7 @@ function MediaOptions() {
 
   return (
     <div ref={containerRef} className="relative flex shrink-0 pt-2 w-full justify-center gap-5">
+
       {openMenu && (
         <div
           role="menu"
@@ -142,7 +207,10 @@ function MediaOptions() {
               </div>
             ) : (
               devices.map((device) => {
-                const isSelected = selectedDevices[openMenu] === device.id;
+                const isSelected =
+                  openMenu === "speaker" && selectedSpeakerId
+                    ? selectedSpeakerId === device.id
+                    : selectedDevices[openMenu] === device.id;
 
                 return (
                   <button
@@ -150,10 +218,19 @@ function MediaOptions() {
                     type="button"
                     role="menuitemradio"
                     aria-checked={isSelected}
-                    onClick={() => {
+                    onClick={async () => {
                       setSelectedDevices(prev => ({ ...prev, [openMenu]: device.id }));
+                      const currentMenu = openMenu;
                       activeMenuRef.current = null;
                       setOpenMenu(null);
+
+                      if (currentMenu === "camera" && camera) {
+                        await startCamera(device.id);
+                      } else if (currentMenu === "mic" && mic) {
+                        await startMic(device.id);
+                      } else if (currentMenu === "speaker") {
+                        setSelectedSpeakerId(device.id);
+                      }
                     }}
                     className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${
                       isSelected
@@ -207,6 +284,7 @@ function MediaOptions() {
           </div>
         );
       })}
+      <Toaster/>
     </div>
   );
 }

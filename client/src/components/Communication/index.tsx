@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Mic, MicOff, VideoIcon, VideoOff } from "lucide-react";
 import { usePeer } from "../../hooks/usePeer";
 import useMediaStream from "../../hooks/useMedia";
 import { getInitialsName } from "../../utils/name";
@@ -6,19 +7,42 @@ import { getInitialsName } from "../../utils/name";
 import MediaOptions from "./MediaOptions.tsx";
 import type { RemoteUser } from "../../context/PeerProvider.tsx";
 
+function hasLiveTrack(targetStream: MediaStream | null, kind: "video" | "audio"): boolean {
+    return Boolean(
+        targetStream &&
+            (kind === "video"
+                ? targetStream.getVideoTracks()
+                : targetStream.getAudioTracks()
+            ).some(track => track.readyState === "live" && track.enabled)
+    );
+}
+
 interface ParticipantTileProps {
     stream: MediaStream | null;
     name: string;
     muted?: boolean;
     isSelf?: boolean;
+    isCameraOn?: boolean;
+    isMicOn?: boolean;
+    speakerId?: string | null;
+    onAudioOutputError?: (err: unknown) => void;
 }
 
-function ParticipantTile({ stream, name, muted = false, isSelf = false }: ParticipantTileProps) {
+function ParticipantTile({
+    stream,
+    name,
+    muted = false,
+    isSelf = false,
+    isCameraOn,
+    isMicOn,
+    speakerId = null,
+    onAudioOutputError,
+}: ParticipantTileProps) {
     const videoRef = useRef<HTMLVideoElement>(null);
 
-    const hasVideoStream = Boolean(
-        stream && stream.getVideoTracks().some(track => track.readyState === "live" && track.enabled)
-    );
+    const hasVideoStream = hasLiveTrack(stream, "video");
+    const cameraActive = isCameraOn ?? hasVideoStream;
+    const micActive = isMicOn ?? hasLiveTrack(stream, "audio");
 
     useEffect(() => {
         const video = videoRef.current;
@@ -37,23 +61,60 @@ function ParticipantTile({ stream, name, muted = false, isSelf = false }: Partic
         };
     }, [stream, hasVideoStream]);
 
+    useEffect(() => {
+        if (isSelf || !speakerId) return;
+
+        const video = videoRef.current as (HTMLVideoElement & {
+            setSinkId?: (sinkId: string) => Promise<void>;
+        }) | null;
+
+        if (!video || typeof video.setSinkId !== "function") return;
+
+        video.setSinkId(speakerId).catch(err => {
+            onAudioOutputError?.(err);
+        });
+    }, [isSelf, speakerId, stream, onAudioOutputError]);
+
     const displayName = getInitialsName(name, true);
 
     return (
         <div className="relative aspect-video bg-black rounded-lg overflow-hidden flex items-center justify-center">
-            {hasVideoStream ? (
-                <video
-                    ref={videoRef}
-                    autoPlay
-                    muted={muted}
-                    playsInline
-                    className="h-full w-full object-cover"
-                />
-            ) : (
+            <video
+                ref={videoRef}
+                autoPlay
+                muted={muted}
+                playsInline
+                className={hasVideoStream ? "h-full w-full object-cover" : "hidden"}
+            />
+
+            {!hasVideoStream && (
                 <div className="w-14 h-14 rounded-full bg-blue-600 flex items-center justify-center text-white text-xl">
                     {getInitialsName(name)}
                 </div>
             )}
+
+            <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                <span
+                    aria-label={cameraActive ? "Camera on" : "Camera off"}
+                    className="rounded-full bg-black/60 p-1.5"
+                >
+                    {cameraActive ? (
+                        <VideoIcon className="size-3.5 text-green-400" />
+                    ) : (
+                        <VideoOff className="size-3.5 text-red-400" />
+                    )}
+                </span>
+                <span
+                    aria-label={micActive ? "Microphone on" : "Microphone off"}
+                    className="rounded-full bg-black/60 p-1.5"
+                >
+                    {micActive ? (
+                        <Mic className="size-3.5 text-green-400" />
+                    ) : (
+                        <MicOff className="size-3.5 text-red-400" />
+                    )}
+                </span>
+            </div>
 
             <span className="absolute bottom-2 left-3 rounded bg-black/50 px-1.5 py-0.5 text-white text-sm">
                 {isSelf ? `${displayName} (You)` : displayName}
@@ -69,8 +130,19 @@ function ParticipantLog() {
         stream,
         getMedia,
         remoteStreams,
+        speakerEnabled,
+        selectedSpeakerId,
+        reportMediaError,
     } = usePeer();
     const { getCamerasDetail } = useMediaStream();
+
+    const [camera, setCamera] = useState(() => hasLiveTrack(stream, "video"));
+    const [mic, setMic] = useState(() => hasLiveTrack(stream, "audio"));
+
+    useEffect(() => {
+        setCamera(hasLiveTrack(stream, "video"));
+        setMic(hasLiveTrack(stream, "audio"));
+    }, [stream]);
 
     useEffect(() => {
         getCamerasDetail();
@@ -125,6 +197,8 @@ function ParticipantLog() {
                         name={name || "You"}
                         muted
                         isSelf
+                        isCameraOn={camera}
+                        isMicOn={mic}
                     />
 
                     {Array.from(remoteStreams.entries()).map(
@@ -133,13 +207,21 @@ function ParticipantLog() {
                                 key={userId}
                                 stream={remoteUser.remoteStream}
                                 name={remoteUser.name}
+                                muted={!speakerEnabled}
+                                speakerId={selectedSpeakerId}
+                                onAudioOutputError={(err) => reportMediaError("speaker", err)}
                             />
                         )
                     )}
                 </div>
             </div>
 
-            <MediaOptions />
+            <MediaOptions
+                camera={camera}
+                setCamera={setCamera}
+                mic={mic}
+                setMic={setMic}
+            />
         </div>
     );
 }

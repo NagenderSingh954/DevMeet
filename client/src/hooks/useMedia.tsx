@@ -6,17 +6,61 @@ export interface MediaDeviceOption {
     name: string;
 }
 
+export interface MediaErrorInfo {
+    type: "camera" | "mic" | "speaker" | "media";
+    title: string;
+    message: string;
+    timestamp: number;
+}
+
 const DEVICE_FALLBACK_LABELS: Record<MediaDeviceKind, string> = {
     videoinput: "Camera",
     audioinput: "Microphone",
     audiooutput: "Speaker",
 };
 
+const ERROR_TITLES: Record<MediaErrorInfo["type"], { denied: string; fallback: string }> = {
+    camera: { denied: "Camera permission denied", fallback: "Camera error" },
+    mic: { denied: "Microphone permission denied", fallback: "Microphone error" },
+    speaker: { denied: "Speaker permission denied", fallback: "Speaker error" },
+    media: { denied: "Media permission denied", fallback: "Media access error" },
+};
+
+const PERMISSION_DENIED_MESSAGES: Record<MediaErrorInfo["type"], string> = {
+    camera: "Camera permission was denied. Please allow camera access in your browser settings.",
+    mic: "Microphone permission was denied. Please allow microphone access in your browser settings.",
+    speaker: "Speaker access was denied by your browser.",
+    media: "Camera or microphone permission was denied. Please allow access in your browser settings.",
+};
+
+function buildMediaError(type: MediaErrorInfo["type"], err: unknown): MediaErrorInfo {
+    const isDenied =
+        err instanceof DOMException &&
+        (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
+
+    if (isDenied) {
+        return {
+            type,
+            title: ERROR_TITLES[type].denied,
+            message: PERMISSION_DENIED_MESSAGES[type],
+            timestamp: Date.now(),
+        };
+    }
+
+    return {
+        type,
+        title: ERROR_TITLES[type].fallback,
+        message: err instanceof Error ? err.message : `Unable to access ${type}`,
+        timestamp: Date.now(),
+    };
+}
+
 export default function useMediaStream() {
     const [stream, setStream] = useState<MediaStream | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<MediaErrorInfo | null>(null);
     const [loading, setLoading] = useState<boolean>(false);
     const streamRef = useRef<MediaStream | null>(null);
+    const requestIdRef = useRef<number>(0);
     const testingStream = () => {
         const canvas = document.createElement("canvas");
     
@@ -69,11 +113,9 @@ export default function useMediaStream() {
                     name: device.label || `${fallbackLabel} ${index + 1}`,
                 }));
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Unable to list media devices"
-            );
+            const errorType: MediaErrorInfo["type"] =
+                kind === "videoinput" ? "camera" : kind === "audioinput" ? "mic" : "speaker";
+            setError(buildMediaError(errorType, err));
             return [];
         }
     }, []);
@@ -82,49 +124,142 @@ export default function useMediaStream() {
     const getMicsDetail = useCallback(() => getDevicesByKind("audioinput"), [getDevicesByKind]);
     const getSpeakersDetail = useCallback(() => getDevicesByKind("audiooutput"), [getDevicesByKind]);
 
-    // const getMedia = useCallback(async () => {
-    //     try {
-    //         setLoading(true)
-
-    //         let mediaStream = await navigator.mediaDevices.getUserMedia({
-    //             video: true,
-    //             audio: true
-    //         });
-
-    //         streamRef.current = mediaStream;
-    //         setStream(mediaStream)
-    //         return mediaStream
-
-    //     } catch (err) {
-
-    //         setError(
-    //             err instanceof Error
-    //                 ? err.message
-    //                 : "Unable to access camera or microphone"
-    //         );
-
-    //         return null;
-    //     } finally {
-    //         setLoading(false)
-    //     }
-    // }, [])
-    const getMedia = useCallback(async () => {
-        streamRef.current?.getTracks().forEach(track => track.stop());
-        const media = testingStream();
-
-        streamRef.current = media;
-        setStream(media);
-
-        return media;
+    const reportMediaError = useCallback((type: MediaErrorInfo["type"], err: unknown) => {
+        setError(buildMediaError(type, err));
     }, []);
+
+    const startTrackByKind = useCallback(async (kind: "video" | "audio", deviceId?: string) => {
+        const requestId = ++requestIdRef.current;
+        const errorType: MediaErrorInfo["type"] = kind === "video" ? "camera" : "mic";
+
+        try {
+            setLoading(true);
+            setError(null);
+
+            const constraint = deviceId ? { deviceId: { exact: deviceId } } : true;
+            const mediaStream = await navigator.mediaDevices.getUserMedia(
+                kind === "video" ? { video: constraint } : { audio: constraint }
+            );
+
+            if (requestId !== requestIdRef.current) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                return null;
+            }
+
+            const existing = streamRef.current;
+            const oldTracksOfKind = existing
+                ? kind === "video" ? existing.getVideoTracks() : existing.getAudioTracks()
+                : [];
+            oldTracksOfKind.forEach(track => track.stop());
+
+            const keptOtherTracks = existing
+                ? (kind === "video" ? existing.getAudioTracks() : existing.getVideoTracks())
+                    .filter(track => track.readyState === "live")
+                : [];
+
+            const combined = new MediaStream([
+                ...keptOtherTracks,
+                ...mediaStream.getTracks(),
+            ]);
+
+            streamRef.current = combined;
+            setStream(combined);
+            return combined;
+        } catch (err) {
+            if (requestId !== requestIdRef.current) {
+                return null;
+            }
+
+            setError(buildMediaError(errorType, err));
+            return null;
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    const stopTrackByKind = useCallback((kind: "video" | "audio") => {
+        ++requestIdRef.current;
+        const existing = streamRef.current;
+        if (!existing) return;
+
+        const tracksToStop = kind === "video" ? existing.getVideoTracks() : existing.getAudioTracks();
+        tracksToStop.forEach(track => track.stop());
+
+        const remainingTracks = (kind === "video" ? existing.getAudioTracks() : existing.getVideoTracks())
+            .filter(track => track.readyState === "live");
+
+        if (remainingTracks.length > 0) {
+            const updated = new MediaStream(remainingTracks);
+            streamRef.current = updated;
+            setStream(updated);
+        } else {
+            streamRef.current = null;
+            setStream(null);
+        }
+    }, []);
+
+    const startCamera = useCallback((deviceId?: string) => startTrackByKind("video", deviceId), [startTrackByKind]);
+    const stopCamera = useCallback(() => stopTrackByKind("video"), [stopTrackByKind]);
+    const startMic = useCallback((deviceId?: string) => startTrackByKind("audio", deviceId), [startTrackByKind]);
+    const stopMic = useCallback(() => stopTrackByKind("audio"), [stopTrackByKind]);
+
+    const getMedia = useCallback(async () => {
+        const requestId = ++requestIdRef.current;
+
+        try {
+            setLoading(true);
+            setError(null);
+
+            let mediaStream = await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: true
+            });
+
+            if (requestId !== requestIdRef.current) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                return null;
+            }
+
+            streamRef.current?.getTracks().forEach(track => track.stop());
+            streamRef.current = mediaStream;
+            setStream(mediaStream)
+            return mediaStream
+
+        } catch (err) {
+            if (requestId !== requestIdRef.current) {
+                return null;
+            }
+
+            setError(buildMediaError("media", err));
+
+            return null;
+        } finally {
+            setLoading(false)
+        }
+    }, [])
+    // const getMedia = useCallback(async () => {
+    //     streamRef.current?.getTracks().forEach(track => track.stop());
+    //     const media = testingStream();
+
+    //     streamRef.current = media;
+    //     setStream(media);
+
+    //     return media;
+    // }, []);
     const stopMedia = useCallback(() => {
+        ++requestIdRef.current;
         streamRef.current?.getTracks().forEach(track => track.stop());
 
         streamRef.current = null;
+        
         setStream(null);
     }, [])
     useEffect(() => {
-        return () => streamRef.current?.getTracks().forEach(track => track.stop());
+        return () => {
+            ++requestIdRef.current;
+            streamRef.current?.getTracks().forEach(track => track.stop());
+            streamRef.current = null;
+        };
     }, [])
 
     return {
@@ -133,6 +268,11 @@ export default function useMediaStream() {
         error,
         getMedia,
         stopMedia,
+        startCamera,
+        stopCamera,
+        startMic,
+        stopMic,
+        reportMediaError,
         getCamerasDetail,
         getMicsDetail,
         getSpeakersDetail,

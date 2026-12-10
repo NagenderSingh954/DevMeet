@@ -10,14 +10,24 @@ import {
 
 import Peer from "simple-peer";
 import type { Instance, SignalData } from "simple-peer";
-import useMediaStream from "../hooks/useMedia.tsx";
+import useMediaStream, { type MediaErrorInfo } from "../hooks/useMedia.tsx";
 import type { Socket } from "socket.io-client";
 import { StreamServiceMsg } from "../constent/socketEvent.ts";
 
 interface PeerContextType {
     stream: MediaStream | null;
+    mediaError: MediaErrorInfo | null;
     getMedia: () => Promise<MediaStream | null>;
     stopMedia: () => void;
+    startCamera: (deviceId?: string) => Promise<MediaStream | null>;
+    stopCamera: () => void;
+    startMic: (deviceId?: string) => Promise<MediaStream | null>;
+    stopMic: () => void;
+    speakerEnabled: boolean;
+    setSpeakerEnabled: (enabled: boolean) => void;
+    selectedSpeakerId: string | null;
+    setSelectedSpeakerId: (deviceId: string | null) => void;
+    reportMediaError: (type: MediaErrorInfo["type"], err: unknown) => void;
     remoteStreams: Map<string, RemoteUser>;
     peersRef: RefObject<Map<string, Instance>>;
 
@@ -40,9 +50,17 @@ interface PeerProviderProps {
 const PeerProvider = ({ children, socket }: PeerProviderProps) => {
     const {
         stream,
+        error: mediaError,
         getMedia,
-        stopMedia
+        stopMedia,
+        startCamera,
+        stopCamera,
+        startMic,
+        stopMic,
+        reportMediaError,
     } = useMediaStream();
+    const [speakerEnabled, setSpeakerEnabled] = useState(true);
+    const [selectedSpeakerId, setSelectedSpeakerId] = useState<string | null>(null);
     const [remoteStreams, setRemoteStreams] = useState<Map<string, RemoteUser>>(
         new Map()
     );
@@ -171,12 +189,23 @@ const PeerProvider = ({ children, socket }: PeerProviderProps) => {
         <PeerContext.Provider
             value={{
                 stream,
+                mediaError,
                 getMedia,
                 stopMedia,
+                startCamera,
+                stopCamera,
+                startMic,
+                stopMic,
+                speakerEnabled,
+                setSpeakerEnabled,
+                selectedSpeakerId,
+                setSelectedSpeakerId,
+                reportMediaError,
                 peersRef,
                 createPeer,
                 handleIncomingSignal,
                 remoteStreams,
+                
             }}
         >
             {children}
